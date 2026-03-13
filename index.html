@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Industrial Telemetry & AI Diagnostics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-200 font-sans p-4 md:p-8">
+
+<div class="max-w-7xl mx-auto space-y-8">
+
+    <header>
+        <h1 class="text-3xl md:text-4xl font-bold text-white tracking-wide">Machine Telemetry <span class="text-blue-400">Dashboard</span></h1>
+        <p class="text-slate-400 mt-2 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Live connection to fan1
+        </p>
+    </header>
+
+    <section class="bg-indigo-950/40 border border-indigo-500/30 p-6 rounded-2xl shadow-lg relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+
+        <h2 class="text-xl font-bold text-indigo-300 mb-6 flex items-center gap-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            AI Diagnostics & Predictive Maintenance
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
+            <div class="bg-slate-900/50 p-5 rounded-xl border border-slate-700/50 text-center">
+                <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Health Status</p>
+                <p id="healthStatus" class="text-2xl font-bold text-slate-300">WAITING...</p>
+            </div>
+            <div class="bg-slate-900/50 p-5 rounded-xl border border-slate-700/50 text-center">
+                <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Anomaly Detected</p>
+                <p id="anomalyStatus" class="text-2xl font-bold text-slate-300">WAITING...</p>
+            </div>
+            <div class="bg-slate-900/50 p-5 rounded-xl border border-slate-700/50 text-center">
+                <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Fault Type</p>
+                <p id="faultType" class="text-2xl font-bold text-slate-300">-</p>
+            </div>
+            <div class="flex flex-col items-center justify-center">
+                <p class="text-xs text-slate-400 uppercase tracking-wider mb-2">Overall Health Score</p>
+                <div id="gauge_health" class="flex justify-center"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="bg-slate-800 border border-slate-700 p-6 rounded-2xl shadow-lg">
+        <h2 class="text-lg font-semibold text-slate-300 mb-6">Instantaneous Sensor Values</h2>
+
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+            <div class="flex flex-col items-center bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <span class="text-sm text-slate-400 font-medium mb-2">Voltage (V)</span>
+                <div id="gauge_voltage"></div>
+            </div>
+            <div class="flex flex-col items-center bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <span class="text-sm text-slate-400 font-medium mb-2">Current (A)</span>
+                <div id="gauge_current"></div>
+            </div>
+            <div class="flex flex-col items-center bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <span class="text-sm text-slate-400 font-medium mb-2">Temperature (°C)</span>
+                <div id="gauge_temp"></div>
+            </div>
+            <div class="flex flex-col items-center bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <span class="text-sm text-slate-400 font-medium mb-2">Frequency (Hz)</span>
+                <div id="gauge_freq"></div>
+            </div>
+            <div class="flex flex-col items-center bg-slate-900/50 p-4 rounded-xl border border-slate-700/50">
+                <span class="text-sm text-slate-400 font-medium mb-2">Power Factor</span>
+                <div id="gauge_pf"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-lg">
+            <h2 class="text-sm font-semibold text-slate-300 mb-4 uppercase tracking-wider">Temperature Trend (°C)</h2>
+            <div class="relative h-40 w-full">
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-lg">
+            <h2 class="text-sm font-semibold text-slate-300 mb-4 uppercase tracking-wider">Power Trend (kW)</h2>
+            <div class="relative h-40 w-full">
+                <canvas id="powerChart"></canvas>
+            </div>
+        </div>
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-lg">
+            <h2 class="text-sm font-semibold text-slate-300 mb-4 uppercase tracking-wider">Energy Consumed (kWh)</h2>
+            <div class="relative h-40 w-full">
+                <canvas id="energyChart"></canvas>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    // Firebase Configuration (Inserted directly from your prompt)
+    const firebaseConfig = {
+        apiKey: "AIzaSyCsEgb7FAKJL4m5j_uKAGgnqmbX8IYywO0",
+        authDomain: "fan-ar-datafetch.firebaseapp.com",
+        databaseURL: "https://fan-ar-datafetch-default-rtdb.firebaseio.com",
+        projectId: "fan-ar-datafetch",
+        storageBucket: "fan-ar-datafetch.firebasestorage.app",
+        messagingSenderId: "503325979032",
+        appId: "1:503325979032:web:abbfebff9c791a85a6fbed",
+        measurementId: "G-PGLVB5LCL4"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // --- CHART.JS SETUP FOR GRAPHS ---
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = 'sans-serif';
+
+    const commonChartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: false, grace: '10%' } },
+        animation: false,
+        plugins: { legend: { display: false } }
+    };
+
+    const ctxTemp = document.getElementById('tempChart').getContext('2d');
+    const ctxPower = document.getElementById('powerChart').getContext('2d');
+    const ctxEnergy = document.getElementById('energyChart').getContext('2d');
+
+    const tempChart = new Chart(ctxTemp, {
+        type: 'line',
+        data: { labels: [], datasets: [{ data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)', fill: true, tension: 0.3, pointRadius: 2 }] },
+        options: commonChartOptions
+    });
+
+    const powerChart = new Chart(ctxPower, {
+        type: 'line',
+        data: { labels: [], datasets: [{ data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, tension: 0.3, pointRadius: 2 }] },
+        options: commonChartOptions
+    });
+
+    const energyChart = new Chart(ctxEnergy, {
+        type: 'bar',
+        data: { labels: [], datasets: [{ data: [], backgroundColor: '#8b5cf6', borderRadius: 4 }] },
+        options: { ...commonChartOptions, scales: { y: { beginAtZero: true, grace: '10%' } } }
+    });
+
+    // --- GOOGLE CHARTS SETUP FOR GAUGES ---
+    google.charts.load('current', {'packages':['gauge']});
+    google.charts.setOnLoadCallback(initGauges);
+
+    let gaugeHealth, gaugeVolts, gaugeAmps, gaugeTemp, gaugeFreq, gaugePF;
+    let dataHealth, dataVolts, dataAmps, dataTemp, dataFreq, dataPF;
+
+    // Sizing for the gauges
+    let healthGaugeOptions = { width: 140, height: 140, minorTicks: 5 }; // AI Gauge
+    let sensorGaugeOptions = { width: 180, height: 180, minorTicks: 5 }; // Increased size for main sensors
+
+    function initGauges() {
+        dataHealth = google.visualization.arrayToDataTable([['Label', 'Value'], ['Score', 0]]);
+        dataVolts = google.visualization.arrayToDataTable([['Label', 'Value'], ['Volts', 0]]);
+        dataAmps = google.visualization.arrayToDataTable([['Label', 'Value'], ['Amps', 0]]);
+        dataTemp = google.visualization.arrayToDataTable([['Label', 'Value'], ['°C', 0]]);
+        dataFreq = google.visualization.arrayToDataTable([['Label', 'Value'], ['Hz', 0]]);
+        dataPF = google.visualization.arrayToDataTable([['Label', 'Value'], ['PF', 0]]);
+
+        gaugeHealth = new google.visualization.Gauge(document.getElementById('gauge_health'));
+        gaugeVolts = new google.visualization.Gauge(document.getElementById('gauge_voltage'));
+        gaugeAmps = new google.visualization.Gauge(document.getElementById('gauge_current'));
+        gaugeTemp = new google.visualization.Gauge(document.getElementById('gauge_temp'));
+        gaugeFreq = new google.visualization.Gauge(document.getElementById('gauge_freq'));
+        gaugePF = new google.visualization.Gauge(document.getElementById('gauge_pf'));
+
+        drawGauges();
+        startFirebaseListener();
+    }
+
+    function drawGauges() {
+        // AI Health uses smaller options
+        gaugeHealth.draw(dataHealth, { ...healthGaugeOptions, redFrom: 0, redTo: 40, yellowFrom: 40, yellowTo: 70, greenFrom: 70, greenTo: 100, max: 100 });
+
+        // Sensors use the new, larger options
+        gaugeVolts.draw(dataVolts, { ...sensorGaugeOptions, min: 0, max: 300, greenFrom: 220, greenTo: 240, redFrom: 260, redTo: 300, yellowFrom: 240, yellowTo: 260 });
+        gaugeAmps.draw(dataAmps, { ...sensorGaugeOptions, max: 5 });
+        gaugeTemp.draw(dataTemp, { ...sensorGaugeOptions, max: 100, yellowFrom: 60, yellowTo: 80, redFrom: 80, redTo: 100 });
+        gaugeFreq.draw(dataFreq, { ...sensorGaugeOptions, min: 45, max: 55, greenFrom: 49.5, greenTo: 50.5, redFrom: 52, redTo: 55 });
+        gaugePF.draw(dataPF, { ...sensorGaugeOptions, max: 1 });
+    }
+
+    // --- FIREBASE REALTIME LISTENER ---
+
+    let lastGraphUpdateTime = 0;
+
+    function startFirebaseListener() {
+        const machineRef = ref(db, 'fan1');
+
+        onValue(machineRef, (snapshot) => {
+            const data = snapshot.val();
+
+            if (data && data.latest && data.ml) {
+
+                // 1. UPDATE ML TEXT STATUSES (Instant Updates)
+                const healthEl = document.getElementById('healthStatus');
+                healthEl.innerText = data.ml.health_status;
+                healthEl.className = data.ml.health_status === "Normal" ? "text-2xl font-bold text-emerald-400" : "text-2xl font-bold text-red-500";
+
+                const anomalyEl = document.getElementById('anomalyStatus');
+                if (data.ml.anomaly === true || data.ml.anomaly === "true") {
+                    anomalyEl.innerText = "DETECTED";
+                    anomalyEl.className = "text-2xl font-bold text-red-500";
+                } else {
+                    anomalyEl.innerText = "NONE";
+                    anomalyEl.className = "text-2xl font-bold text-emerald-400";
+                }
+
+                document.getElementById('faultType').innerText = data.ml.fault_type;
+                if(data.ml.fault_type !== "None") {
+                    document.getElementById('faultType').classList.replace('text-slate-300', 'text-amber-400');
+                } else {
+                    document.getElementById('faultType').classList.replace('text-amber-400', 'text-slate-300');
+                }
+
+                // 2. UPDATE GAUGES (Instant Updates)
+                dataHealth.setValue(0, 1, parseFloat(data.ml.health_score) || 0);
+                dataVolts.setValue(0, 1, parseFloat(data.latest.voltage) || 0);
+                dataAmps.setValue(0, 1, parseFloat(data.latest.current) || 0);
+                dataTemp.setValue(0, 1, parseFloat(data.latest.temperature) || 0);
+                dataFreq.setValue(0, 1, parseFloat(data.latest.frequency) || 0);
+                dataPF.setValue(0, 1, parseFloat(data.latest.powerfactor) || 0);
+                drawGauges();
+
+                // 3. UPDATE GRAPHS (Throttled to exactly every 10 seconds)
+                const now = Date.now();
+
+                if (now - lastGraphUpdateTime >= 10000) {
+                    lastGraphUpdateTime = now;
+
+                    const dbTime = data.latest.time;
+                    const currentTemp = parseFloat(data.latest.temperature);
+                    const currentPower = parseFloat(data.latest.power);
+                    const currentEnergy = parseFloat(data.latest.energy);
+
+                    if (!isNaN(currentTemp) && !isNaN(currentPower)) {
+
+                        // Update Temperature Chart
+                        if(tempChart.data.labels.length > 15) {
+                            tempChart.data.labels.shift();
+                            tempChart.data.datasets[0].data.shift();
+                        }
+                        tempChart.data.labels.push(dbTime);
+                        tempChart.data.datasets[0].data.push(currentTemp);
+                        tempChart.update('none');
+
+                        // Update Power Chart
+                        if(powerChart.data.labels.length > 15) {
+                            powerChart.data.labels.shift();
+                            powerChart.data.datasets[0].data.shift();
+                        }
+                        powerChart.data.labels.push(dbTime);
+                        powerChart.data.datasets[0].data.push(currentPower);
+                        powerChart.update('none');
+
+                        // Update Energy Chart
+                        if(energyChart.data.labels.length > 15) {
+                            energyChart.data.labels.shift();
+                            energyChart.data.datasets[0].data.shift();
+                        }
+                        energyChart.data.labels.push(dbTime);
+                        energyChart.data.datasets[0].data.push(currentEnergy);
+                        energyChart.update('none');
+                    }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>
